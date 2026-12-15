@@ -47,6 +47,7 @@ jobs:
         run: |
           gcloud run deploy "${{ vars.GCP_SERVICE_NAME }}" \
             --source=. \
+            --clear-base-image \
             --project="${{ vars.GCP_PROJECT_ID }}" \
             --region="${{ vars.GCP_REGION }}" \
             --quiet
