@@ -35,7 +35,6 @@ build/
 
 # Docs & non-GCP deployment files not needed at runtime
 README.md
-render.yaml
 
 # Editor, OS & log files
 .vscode/

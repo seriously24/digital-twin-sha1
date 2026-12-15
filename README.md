@@ -16,7 +16,7 @@ Visitors can chat naturally about the owner's career, background, skills, projec
 - **On-demand recruiter contact info** — Exposes an optional `get_contact_info` ADK tool backed by `CONTACT_EMAIL` and `CONTACT_PHONE` environment variables, keeping personal contact details out of Git and sharing them only when a visitor explicitly asks how to get in touch.
 - **Per-visitor session isolation & cleanup** — Tracks each visitor with an isolated Google ADK session (`InMemorySessionService`), serializes concurrent turns per session, supports instant session resets, and deletes evicted LRU sessions (`100` max) to keep RAM bounded.
 - **Multiple run modes** — Run as a production-ready **FastAPI** web app (`app.py`), or inspect and debug directly with the **Google ADK Dev UI** (`adk web`) and **ADK CLI** (`adk run`).
-- **Cloud-ready deployment** — Ready for **Google Cloud Run** (`.gcloudignore` + GitHub Actions workflow) and **Render** (`render.yaml`).
+- **Cloud-ready deployment** — Ready for **Google Cloud Run** (`.gcloudignore` + GitHub Actions workflow).
 
 ---
 
@@ -59,7 +59,6 @@ flowchart LR
 │   └── reactive_resume.py          # Live Reactive Resume MCP CV loader, formatter & TTL cache
 ├── summary.txt                     # Short personal introduction and bio
 ├── requirements.txt                # Python dependencies
-├── render.yaml                     # Render Blueprint infrastructure config
 ├── .gcloudignore                   # Excludes secrets & dev files from Google Cloud builds
 ├── .github/workflows/deploy.yml    # GitHub Actions deployment workflow for Cloud Run
 ├── .env.example                    # Environment variable template
@@ -162,11 +161,9 @@ All settings are read from environment variables (or `.env` locally; existing sh
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PORT` | `7860` | HTTP port (injected automatically by Cloud Run / Render). |
+| `PORT` | `7860` | HTTP port (injected automatically by Cloud Run). |
 | `HOST` | `0.0.0.0` | Network interface to bind. |
-| `OPEN_BROWSER` | `true` | Automatically opens the browser on local launch. Always disabled when `RENDER=true`. |
-| `RENDER` | *(unset)* | Set to `true` automatically by Render; disables browser auto-launch and hides detailed error traces. |
-| `MALLOC_ARENA_MAX` | *(unset locally; `2` on Render)* | Limits glibc memory arenas in Linux containers to keep RSS low. |
+| `OPEN_BROWSER` | `true` | Automatically opens the browser on local launch. Always disabled on Cloud Run. |
 
 ---
 
@@ -180,24 +177,15 @@ To adapt this project into your own digital twin:
    - `WELCOME_MESSAGE` in `digital_twin/agent.py`
    - `APP_TITLE` and `APP_DESCRIPTION` in `app.py`
    - Avatar initials and suggested prompt chips in `static/index.html`
-4. **Direct contact details** — Set `CONTACT_EMAIL` and `CONTACT_PHONE` in `.env` (and in Cloud Run / Render environment variables) so the agent can share them on request.
+4. **Direct contact details** — Set `CONTACT_EMAIL` and `CONTACT_PHONE` in `.env` (and in Cloud Run environment variables) so the agent can share them on request.
 
 ---
 
-## Deployment
-
-### Google Cloud Run
+## Deployment on Google Cloud Run
 
 - `.gcloudignore` excludes `.env`, secrets, `.git`, local caches, and non-runtime files from source uploads.
 - `.github/workflows/deploy.yml` deploys automatically on push to `main` via `gcloud run deploy --source=.`.
 - Configure runtime environment variables (`GOOGLE_API_KEY`, `AGENT_MODEL`, `REACTIVE_RESUME_API_KEY`, `REACTIVE_RESUME_MCP_URL`, `REACTIVE_RESUME_CV`, and optionally `CONTACT_EMAIL` / `CONTACT_PHONE`) on your Cloud Run service (or via Secret Manager).
-
-### Render
-
-1. Push this repository to GitHub or GitLab (`.env` is gitignored so local secrets are never committed).
-2. In the [Render Dashboard](https://dashboard.render.com), select **New → Blueprint** and connect your repository.
-3. Render reads `render.yaml` and prompts for unsynced variables (`GOOGLE_API_KEY`, `REACTIVE_RESUME_API_KEY`, `REACTIVE_RESUME_CV`, and optionally `CONTACT_EMAIL` / `CONTACT_PHONE`).
-4. Click **Apply** to build and deploy.
 
 ---
 
@@ -225,7 +213,7 @@ start another session for the same person. Delivery is best effort without retri
    secrets, grant the runtime service account Secret Manager Secret Accessor
    on each, then use Edit and deploy new revision → Variables & Secrets to
    reference each secret as the corresponding environment variable.
-   On Render, set both under Environment. For local testing use the ignored
+   For local testing use the ignored
    `.env` file. Leaving either value unset disables alerts.
 4. Deploy and send a message. Verify one alert, then send a follow-up and
    verify silence. Select New chat and send a message to trigger another alert.
@@ -249,4 +237,3 @@ test catches the original bug, then run the entire suite after the fix.
 GitHub Actions runs the suite on pull requests and before Cloud Run deployment,
 including manual deployments through deploy.yml. To block merges on failure,
 make the regression job a required status check in the main branch ruleset.
-Independent Render deployments are outside this workflow.
