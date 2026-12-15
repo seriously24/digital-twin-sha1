@@ -230,4 +230,23 @@ start another session for the same person. Delivery is best effort without retri
 4. Deploy and send a message. Verify one alert, then send a follow-up and
    verify silence. Select New chat and send a message to trigger another alert.
 
-Run offline tests with `python -m unittest discover -s tests`.
+## Regression testing
+
+With the Python environment activated and requirements installed, run from the repository root
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+No API keys or running server are needed. The tests exercise FastAPI in process,
+replace ADK runner events and MCP fetches with synthetic data, and simulate cache
+expiry without sleeping. They cover API behavior and CV handling. Browser
+interactions, live provider compatibility and model answer quality need separate checks.
+
+Add cases in `tests/test_*.py` for new behavior and bug fixes. Verify that the
+test catches the original bug, then run the entire suite after the fix.
+
+GitHub Actions runs the suite on pull requests and before Cloud Run deployment,
+including manual deployments through deploy.yml. To block merges on failure,
+make the regression job a required status check in the main branch ruleset.
+Independent Render deployments are outside this workflow.

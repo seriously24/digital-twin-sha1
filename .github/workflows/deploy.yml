@@ -16,7 +16,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tests.yml
+
   deploy:
+    needs: tests
     name: Build and deploy
     runs-on: ubuntu-latest
     timeout-minutes: 30

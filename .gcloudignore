@@ -46,3 +46,7 @@ Thumbs.db
 
 # Github Actions
 .github/
+
+# Development only
+tests/
+AGENTS.md
