@@ -9,10 +9,11 @@ import threading
 import uuid
 import webbrowser
 from collections import OrderedDict
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
@@ -20,6 +21,7 @@ from google.genai import types as genai_types
 from pydantic import BaseModel, Field
 
 from digital_twin import WELCOME_MESSAGE, root_agent
+from digital_twin.notifications import notify_new_chat
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +58,12 @@ class ResetSessionResponse(BaseModel):
     welcome_message: str
 
 
+@dataclass
+class ChatSession:
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    started: bool = False
+
+
 class DigitalTwinChatService:
     """Manages per-visitor Google ADK sessions with bounded in-memory cleanup."""
 
@@ -67,8 +75,7 @@ class DigitalTwinChatService:
             session_service=self.session_service,
             auto_create_session=True,
         )
-        # Maps session_id -> asyncio.Lock (in LRU order)
-        self._sessions: OrderedDict[str, asyncio.Lock] = OrderedDict()
+        self._sessions: OrderedDict[str, ChatSession] = OrderedDict()
 
     async def _delete_adk_session(self, session_id: str) -> None:
         try:
@@ -80,11 +87,11 @@ class DigitalTwinChatService:
         except Exception:
             logger.debug("Ignoring error while deleting session %s", session_id, exc_info=True)
 
-    async def _get_session(self, requested_session_id: str | None) -> tuple[str, asyncio.Lock]:
+    async def _get_session(self, requested_session_id: str | None) -> tuple[str, ChatSession]:
         session_id = (requested_session_id or "").strip()
         if not session_id or session_id not in self._sessions:
             session_id = str(uuid.uuid4())
-            self._sessions[session_id] = asyncio.Lock()
+            self._sessions[session_id] = ChatSession()
         self._sessions.move_to_end(session_id)
 
         while len(self._sessions) > MAX_TRACKED_SESSIONS:
@@ -100,19 +107,21 @@ class DigitalTwinChatService:
         new_session_id, _ = await self._get_session(None)
         return new_session_id
 
-    async def chat(self, message: str, session_id: str | None = None) -> tuple[str, str]:
+    async def chat(
+        self, message: str, session_id: str | None = None
+    ) -> tuple[str, str, bool]:
         cleaned = message.strip()
         if not cleaned:
             raise HTTPException(status_code=400, detail="Message cannot be empty.")
 
-        active_session_id, lock = await self._get_session(session_id)
+        active_session_id, session = await self._get_session(session_id)
         user_content = genai_types.Content(
             role="user",
             parts=[genai_types.Part.from_text(text=cleaned)],
         )
 
         final_reply = ""
-        async with lock:
+        async with session.lock:
             async for event in self.runner.run_async(
                 user_id=active_session_id,
                 session_id=active_session_id,
@@ -123,7 +132,10 @@ class DigitalTwinChatService:
                     if text_parts:
                         final_reply = "\n".join(text_parts)
 
-        return final_reply, active_session_id
+            first_turn = not session.started
+            session.started = True
+
+        return final_reply, active_session_id, first_turn
 
 
 def create_app() -> FastAPI:
@@ -150,9 +162,13 @@ def create_app() -> FastAPI:
         }
 
     @fastapi_app.post("/api/chat", response_model=ChatResponse)
-    async def chat(payload: ChatRequest) -> ChatResponse:
+    async def chat(payload: ChatRequest, background: BackgroundTasks) -> ChatResponse:
         try:
-            reply, session_id = await chat_service.chat(payload.message, payload.session_id)
+            reply, session_id, first_turn = await chat_service.chat(
+                payload.message, payload.session_id
+            )
+            if first_turn:
+                background.add_task(notify_new_chat, session_id[:8])
             return ChatResponse(reply=reply, session_id=session_id)
         except HTTPException:
             raise
