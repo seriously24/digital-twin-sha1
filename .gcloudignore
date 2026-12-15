@@ -1,0 +1,48 @@
+# Ignore files already listed in .gitignore
+#!include:.gitignore
+
+# Google Cloud & Git metadata
+.gcloudignore
+.git
+.gitignore
+
+# Secrets, environment files & credentials (NEVER upload to Google Cloud)
+.env
+.env.*
+*.env
+*.pem
+*.key
+credentials.json
+*service-account*.json
+gha-creds-*.json
+
+# Python bytecode, virtual environments & tooling caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ADK local runtime artifacts
+.adk/
+
+# Docs & non-GCP deployment files not needed at runtime
+README.md
+render.yaml
+
+# Editor, OS & log files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Github Actions
+.github/

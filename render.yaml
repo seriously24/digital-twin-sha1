@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: digital-twin
+    runtime: python
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: python app.py
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      # Reduce glibc memory arena overhead in Render's 512 MB Linux container
+      - key: MALLOC_ARENA_MAX
+        value: "2"
+      # Native Google Gemini configuration
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: AGENT_MODEL
+        value: gemini-2.5-flash
+      # Reactive Resume MCP integration
+      - key: REACTIVE_RESUME_API_KEY
+        sync: false
+      - key: REACTIVE_RESUME_MCP_URL
+        value: https://rxresu.me/mcp
+      # Name, slug, or ID of the Reactive Resume CV to load live (optional — defaults to primary/latest)
+      - key: REACTIVE_RESUME_CV
+        sync: false
+      # Direct contact details (optional — shared only when a recruiter/visitor asks)
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: CONTACT_PHONE
+        sync: false
