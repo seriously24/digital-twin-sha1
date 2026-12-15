@@ -445,10 +445,25 @@
       .message-row { max-width: 90%; }
       .brand-subtitle { display: none; }
     }
+    .introducing > :is(.messages, .suggestions, .composer, .notice-banner),
+    .introducing .reset-btn, .intro[hidden] { display: none; }
+
+    .intro {
+      width: min(100%, 510px);
+      margin: auto;
+      padding: 24px;
+      overflow-y: auto;
+      line-height: 1.55;
+    }
+    .intro h2 { font-size: 22px; margin: 8px 0; }
+    .intro p { margin: 0 0 16px; }
+    .intro-note { font-size: 14px; color: var(--text-muted); }
+    .roles { display: flex; flex-wrap: wrap; gap: 10px; }
+    .roles .chip { min-height: 44px; font-size: 15px; padding-inline: 18px; }
   </style>
 </head>
 <body>
-  <main class="chat-shell">
+  <main class="chat-shell introducing">
     <header class="chat-header">
       <div class="brand">
         <div class="avatar" aria-hidden="true">GB</div>
@@ -464,6 +479,19 @@
       </div>
       <button type="button" class="reset-btn" id="reset-btn">New chat</button>
     </header>
+
+    <section class="intro" id="intro" aria-labelledby="intro-question">
+      <p>Hi! I’m Grégoire Bärtschi’s <strong>AI digital twin</strong>. I can answer questions about his career, skills and projects.</p>
+      <h2 id="intro-question" tabindex="-1">Who are you?</h2>
+      <p class="intro-note" id="intro-note">Choose the closest match. No name needed. When you start chatting, Grégoire receives your choice via Telegram. The alert won’t include your messages.</p>
+      <div class="roles" role="group" aria-labelledby="intro-question" aria-describedby="intro-note">
+        <button class="chip" type="button" data-role="Recruiter">Recruiter</button>
+        <button class="chip" type="button" data-role="Friend">Friend</button>
+        <button class="chip" type="button" data-role="Colleague">Colleague</button>
+        <button class="chip" type="button" data-role="Just browsing">Just browsing</button>
+        <button class="chip" type="button" data-role="Other">Other</button>
+      </div>
+    </section>
 
     <div class="notice-banner" id="notice-banner" role="note">
       <span class="notice-text">
@@ -509,6 +537,9 @@
     const titleEl = document.getElementById("app-title");
     const descEl = document.getElementById("app-description");
 
+    const intro = document.getElementById("intro");
+    const shell = document.querySelector(".chat-shell");
+    let visitorRole = null;
     let sessionId = null;
     let isBusy = false;
 
@@ -625,7 +656,7 @@
 
     async function sendMessage(text) {
       const message = text.trim();
-      if (!message || isBusy) return;
+      if (!visitorRole || !message || isBusy) return;
 
       suggestionsEl.classList.add("hidden");
       appendMessage("user", message);
@@ -646,7 +677,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, session_id: sessionId }),
+          body: JSON.stringify({ message, visitor_role: visitorRole, session_id: sessionId }),
         });
 
         const data = await res.json().catch(() => ({}));
@@ -668,21 +699,17 @@
       }
     }
 
+    let welcomeMessage = "I’m Grégoire’s AI digital twin. What would you like to know about his career?";
+
     async function initChat() {
       try {
         const res = await fetch("/api/config");
         const cfg = await res.json();
-        if (cfg.title) {
-          titleEl.textContent = cfg.title;
-          document.title = cfg.title;
-        }
-        if (cfg.description) {
-          descEl.textContent = cfg.description;
-        }
-        messagesEl.innerHTML = "";
-        appendMessage("assistant", cfg.welcome_message || "Hello! How can I help you?");
+        if (cfg.title) titleEl.textContent = document.title = cfg.title;
+        if (cfg.description) descEl.textContent = cfg.description;
+        if (cfg.welcome_message) welcomeMessage = cfg.welcome_message;
       } catch (_err) {
-        appendMessage("assistant", "Hello! Ask me anything about Grégoire Bärtschi's career and skills.");
+        // The introduction and default greeting work without configuration.
       }
     }
 
@@ -695,20 +722,31 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ session_id: sessionId }),
         });
-        const data = await res.json();
-        sessionId = data.session_id || null;
-        messagesEl.innerHTML = "";
-        appendMessage("assistant", data.welcome_message || "Hello! How can I help you?");
-        suggestionsEl.classList.remove("hidden");
+        sessionId = res.ok ? (await res.json()).session_id : null;
       } catch (_err) {
         sessionId = null;
-        await initChat();
-        suggestionsEl.classList.remove("hidden");
       } finally {
+        visitorRole = null;
+        messagesEl.replaceChildren();
+        inputEl.value = "";
+        suggestionsEl.classList.remove("hidden");
+        shell.classList.add("introducing");
+        intro.hidden = false;
         setBusy(false);
-        inputEl.focus();
+        document.getElementById("intro-question").focus();
       }
     }
+
+    intro.addEventListener("click", (event) => {
+      const choice = event.target.closest("[data-role]");
+      if (!choice || isBusy) return;
+      visitorRole = choice.dataset.role;
+      intro.hidden = true;
+      shell.classList.remove("introducing");
+      appendMessage("assistant", welcomeMessage);
+      autoResize();
+      inputEl.focus();
+    });
 
     formEl.addEventListener("submit", (e) => {
       e.preventDefault();

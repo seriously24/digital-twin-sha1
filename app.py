@@ -1,4 +1,4 @@
-"""Render-ready FastAPI web application for the Google ADK Digital Twin agent."""
+"""FastAPI web application for the Google ADK Digital Twin agent."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import webbrowser
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 import uvicorn
 from fastapi import BackgroundTasks, FastAPI, HTTPException
@@ -34,12 +35,13 @@ MAX_MESSAGE_LENGTH = 4000
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
-def is_render_environment() -> bool:
-    """Return True when running inside Render's hosted environment."""
-    return os.getenv("RENDER", "").lower() == "true"
+def is_cloud_run_environment() -> bool:
+    """Return True when running on Google Cloud Run."""
+    return bool(os.getenv("K_SERVICE"))
 
 
 class ChatRequest(BaseModel):
+    visitor_role: Literal["Recruiter", "Friend", "Colleague", "Just browsing", "Other"]
     message: str = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
     session_id: str | None = None
 
@@ -168,7 +170,7 @@ def create_app() -> FastAPI:
                 payload.message, payload.session_id
             )
             if first_turn:
-                background.add_task(notify_new_chat, session_id[:8])
+                background.add_task(notify_new_chat, session_id[:8], payload.visitor_role)
             return ChatResponse(reply=reply, session_id=session_id)
         except HTTPException:
             raise
@@ -176,7 +178,7 @@ def create_app() -> FastAPI:
             logger.exception("Error while handling chat message")
             detail = (
                 "Sorry, something went wrong while generating a response. Please try again."
-                if is_render_environment()
+                if is_cloud_run_environment()
                 else str(exc)
             )
             raise HTTPException(status_code=500, detail=detail) from exc
@@ -195,10 +197,10 @@ app = create_app()
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    on_render = is_render_environment()
+    on_cloud_run = is_cloud_run_environment()
     host = os.getenv("HOST", "0.0.0.0")
     port = int(os.getenv("PORT") or str(DEFAULT_LOCAL_PORT))
-    open_browser = not on_render and os.getenv("OPEN_BROWSER", "true").lower() == "true"
+    open_browser = not on_cloud_run and os.getenv("OPEN_BROWSER", "true").lower() == "true"
 
     if open_browser:
         threading.Timer(1.0, lambda: webbrowser.open(f"http://127.0.0.1:{port}")).start()
