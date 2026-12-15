@@ -1,7 +1,8 @@
-name: Regression tests
+name: Python checks
 
 on:
   pull_request:
+  merge_group:
   workflow_call:
 
 permissions:
@@ -9,15 +10,17 @@ permissions:
 
 jobs:
   regression:
+    name: Ruff and regression tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v7
         with:
-          python-version: "3.12"
-          cache: pip
-      - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
+          version: "0.13.9"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked python -m unittest discover -s tests -v

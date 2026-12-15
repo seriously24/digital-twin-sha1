@@ -58,7 +58,9 @@ flowchart LR
 │   ├── agent.py                    # Google ADK agent definition (Gemini) & tools
 │   └── reactive_resume.py          # Live Reactive Resume MCP CV loader, formatter & TTL cache
 ├── summary.txt                     # Short personal introduction and bio
-├── requirements.txt                # Python dependencies
+├── pyproject.toml                  # Runtime and development dependencies, Ruff
+├── uv.lock                         # Locked dependency versions
+├── Dockerfile                      # Cloud Run production image
 ├── .gcloudignore                   # Excludes secrets & dev files from Google Cloud builds
 ├── .github/workflows/deploy.yml    # GitHub Actions deployment workflow for Cloud Run
 ├── .env.example                    # Environment variable template
@@ -69,7 +71,7 @@ flowchart LR
 
 ## Prerequisites
 
-- **Python 3.12+**
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) (CI uses 0.13.9). The project selects Python 3.12 automatically.
 - A **Google Gemini API key** (`GOOGLE_API_KEY`, from [Google AI Studio](https://aistudio.google.com/apikey))
 - A **Reactive Resume** account (hosted at `rxresu.me` or self-hosted) with a **read-only** API key for live CV and career facts
 
@@ -77,31 +79,23 @@ flowchart LR
 
 ## Local Development
 
-### 1. Clone the repository & create a virtual environment
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/seriously24/digital-twin.git
-cd digital-twin
-python -m venv .venv
+git clone https://github.com/seriously24/digital-twin-sha1.git
+cd digital-twin-sha1
 ```
 
-Activate the virtual environment:
-
-- **macOS / Linux:**
-  ```bash
-  source .venv/bin/activate
-  ```
-- **Windows (PowerShell):**
-  ```powershell
-  .\.venv\Scripts\Activate.ps1
-  ```
-
-### 2. Install dependencies
+### 2. Install locked dependencies
 
 ```bash
-pip install --upgrade pip
-pip install -r requirements.txt
+uv sync --locked
 ```
+
+uv creates `.venv` and installs the development tools. Use `uv add PACKAGE`
+for runtime dependencies and `uv add --dev PACKAGE` for development tools.
+Commit `pyproject.toml` and `uv.lock` together. Use `uv lock --upgrade-package PACKAGE`
+for targeted updates, then run the checks below.
 
 ### 3. Configure environment variables
 
@@ -118,10 +112,10 @@ Choose whichever interface fits your workflow:
 
 | Mode | Command | Notes |
 | --- | --- | --- |
-| **FastAPI Web UI** | `python app.py` | Starts on `http://127.0.0.1:7860` and opens your browser automatically |
-| **Uvicorn (dev reload)** | `uvicorn app:app --reload --port 7860` | Auto-reloads on code changes |
-| **Google ADK Dev UI** | `python -m google.adk.cli web` | Interactive ADK debugger with event/tool-call inspection |
-| **Google ADK CLI** | `python -m google.adk.cli run digital_twin` | Terminal chat session against `digital_twin.root_agent` |
+| **FastAPI Web UI** | `uv run python app.py` | Starts on `http://127.0.0.1:7860` and opens your browser automatically |
+| **Uvicorn (dev reload)** | `uv run uvicorn app:app --reload --port 7860` | Auto-reloads on code changes |
+| **Google ADK Dev UI** | `uv run python -m google.adk.cli web` | Interactive ADK debugger with event/tool-call inspection |
+| **Google ADK CLI** | `uv run python -m google.adk.cli run digital_twin` | Terminal chat session against `digital_twin.root_agent` |
 
 ---
 
@@ -183,6 +177,7 @@ To adapt this project into your own digital twin:
 
 ## Deployment on Google Cloud Run
 
+- Cloud Run builds the Dockerfile with Python 3.12 and `uv sync --locked --no-dev`. Ruff stays out of production.
 - `.gcloudignore` excludes `.env`, secrets, `.git`, local caches, and non-runtime files from source uploads.
 - `.github/workflows/deploy.yml` deploys automatically on push to `main` via `gcloud run deploy --source=.`.
 - Configure runtime environment variables (`GOOGLE_API_KEY`, `AGENT_MODEL`, `REACTIVE_RESUME_API_KEY`, `REACTIVE_RESUME_MCP_URL`, `REACTIVE_RESUME_CV`, and optionally `CONTACT_EMAIL` / `CONTACT_PHONE`) on your Cloud Run service (or via Secret Manager).
@@ -224,12 +219,14 @@ start another session for the same person. Delivery is best effort without retri
 4. Deploy and send a message. Verify one alert, then send a follow-up and
    verify silence. Select New chat and send a message to trigger another alert.
 
-## Regression testing
+## Lint and regression tests
 
-With the Python environment activated and requirements installed, run from the repository root
+Run the same checks as CI from the repository root.
 
 ```bash
-python -m unittest discover -s tests -v
+uv sync --locked
+uv run --locked ruff check .
+uv run --locked python -m unittest discover -s tests -v
 ```
 
 No API keys or running server are needed. The tests exercise FastAPI in process,
@@ -240,6 +237,8 @@ interactions, live provider compatibility and model answer quality need separate
 Add cases in `tests/test_*.py` for new behavior and bug fixes. Verify that the
 test catches the original bug, then run the entire suite after the fix.
 
-GitHub Actions runs the suite on pull requests and before Cloud Run deployment,
-including manual deployments through deploy.yml. To block merges on failure,
-make the regression job a required status check in the main branch ruleset.
+Ruff checks Python syntax, imports, undefined names, unused variables and common
+bugs across the application and tests. GitHub Actions runs **Ruff and regression tests**
+on pull requests and merge queues. The Cloud Run workflow requires the same job
+to pass before deploying, including manual deployments. Require this check in
+the GitHub rules for `main` to prevent merges when checks fail.
