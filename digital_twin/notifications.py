@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 logger = logging.getLogger(__name__)
 
 
-def notify_new_chat(reference: str) -> None:
+def notify_new_chat(reference: str, visitor_role: str) -> None:
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if not token or not chat_id:
@@ -20,7 +20,7 @@ def notify_new_chat(reference: str) -> None:
             f"https://api.telegram.org/bot{token}/sendMessage",
             data=json.dumps({
                 "chat_id": chat_id,
-                "text": f"🟢 Digital Twin • New visitor started chat #{reference}",
+                "text": f"🟢 Digital Twin • New visitor started chat #{reference}\nVisitor: {visitor_role}",
             }).encode(),
             headers={"Content-Type": "application/json"},
         )

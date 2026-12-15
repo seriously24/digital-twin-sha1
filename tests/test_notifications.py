@@ -25,7 +25,7 @@ class NotificationTests(unittest.TestCase):
         send.return_value.__enter__.return_value.read.return_value = b'{"ok":true}'
         with TestClient(create_app()) as client:
             def chat(session_id=None, message="private question"):
-                return client.post("/api/chat", json={"message": message, "session_id": session_id})
+                return client.post("/api/chat", json={"visitor_role": "Recruiter", "message": message, "session_id": session_id})
 
             self.assertEqual(chat(message=" ").status_code, 400)
             send.assert_not_called()
@@ -35,6 +35,7 @@ class NotificationTests(unittest.TestCase):
             self.assertEqual(request.full_url, "https://api.telegram.org/botfake-token/sendMessage")
             payload = json.loads(request.data)
             self.assertEqual(payload["chat_id"], "123")
+            self.assertIn("Visitor: Recruiter", payload["text"])
             self.assertIn(session[:8], payload["text"])
             self.assertNotIn(session, payload["text"])
             self.assertNotIn("private question", payload["text"])
@@ -48,11 +49,11 @@ class NotificationTests(unittest.TestCase):
     def test_missing_secret_disables_delivery(self, send):
         for key in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
             with patch.dict(os.environ, {key: ""}):
-                notify_new_chat("abcd")
+                notify_new_chat("abcd", "Friend")
         send.assert_not_called()
 
     def test_failure_does_not_leak_token_or_raise(self, send):
         send.side_effect = TimeoutError("fake-token")
         with self.assertLogs("digital_twin.notifications", level="WARNING") as logs:
-            notify_new_chat("abcd")
+            notify_new_chat("abcd", "Friend")
         self.assertNotIn("fake-token", str(logs.output))

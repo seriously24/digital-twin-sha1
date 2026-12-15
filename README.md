@@ -197,9 +197,15 @@ To adapt this project into your own digital twin:
 
 ## Optional Telegram alerts for new chats
 
+The web chat introduces Grégoire’s AI digital twin and asks visitors to select
+a role before each new chat. Every `POST /api/chat` request requires a
+`visitor_role` of `Recruiter`, `Friend`, `Colleague`, `Just browsing` or `Other`.
+This is a self-description. The role is kept in page memory and excluded from
+the model input. New chat clears the selection.
+
 The first successful chat request in each in-memory session schedules one
-background alert with a short conversation reference. No message content or
-contact details are sent. Opening the page or pressing New chat alone sends
+background alert with the selected role and a short conversation reference.
+No message content or contact details are sent. Opening the page or pressing New chat alone sends
 nothing. Reloads, resets, eviction, restarts or different server instances can
 start another session for the same person. Delivery is best effort without retries.
 

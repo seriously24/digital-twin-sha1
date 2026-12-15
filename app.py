@@ -11,6 +11,7 @@ import webbrowser
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 import uvicorn
 from fastapi import BackgroundTasks, FastAPI, HTTPException
@@ -40,6 +41,7 @@ def is_cloud_run_environment() -> bool:
 
 
 class ChatRequest(BaseModel):
+    visitor_role: Literal["Recruiter", "Friend", "Colleague", "Just browsing", "Other"]
     message: str = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
     session_id: str | None = None
 
@@ -168,7 +170,7 @@ def create_app() -> FastAPI:
                 payload.message, payload.session_id
             )
             if first_turn:
-                background.add_task(notify_new_chat, session_id[:8])
+                background.add_task(notify_new_chat, session_id[:8], payload.visitor_role)
             return ChatResponse(reply=reply, session_id=session_id)
         except HTTPException:
             raise
