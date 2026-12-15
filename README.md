@@ -242,3 +242,8 @@ bugs across the application and tests. GitHub Actions runs **Ruff and regression
 on pull requests and merge queues. The Cloud Run workflow requires the same job
 to pass before deploying, including manual deployments. Require this check in
 the GitHub rules for `main` to prevent merges when checks fail.
+
+For one-time setup, open **Settings → Rules → Rulesets → New ruleset → Import a ruleset**
+and import [main.json](.github/rulesets/main.json). Review and save the active rule.
+It requires the GitHub Actions check on an up-to-date branch before merging into
+`main`. Committing the JSON alone does not activate it.
