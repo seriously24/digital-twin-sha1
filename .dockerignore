@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!uv.lock
+!app.py
+!summary.txt
+!digital_twin/
+!static/
+**/__pycache__/
+**/*.pyc
+**/.env*

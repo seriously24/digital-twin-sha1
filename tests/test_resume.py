@@ -2,7 +2,8 @@ import os
 import unittest
 from unittest.mock import patch
 
-from digital_twin import agent, reactive_resume as resume
+from digital_twin import agent
+from digital_twin import reactive_resume as resume
 
 
 class ResumeTests(unittest.TestCase):
