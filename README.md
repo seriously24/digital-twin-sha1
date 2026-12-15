@@ -206,3 +206,28 @@ To adapt this project into your own digital twin:
 - **Keep secrets out of Git and Cloud builds** — `.env`, `.env.*`, and credential files are excluded in both `.gitignore` and `.gcloudignore`.
 - **Least-privilege MCP access** — Always provision a **read-only** Reactive Resume API key. The agent's MCP toolset exposes only `api_career_facts` to the LLM, while CV loading runs server-side via `list_resumes` + `read_resume` with `basics.email` and `basics.phone` stripped.
 - **In-memory sessions** — Conversation history is stored in process memory (`InMemorySessionService`, capped at 100 active sessions with LRU eviction) and resets on container restart or scale-to-zero.
+
+## Optional Telegram alerts for new chats
+
+The first successful chat request in each in-memory session schedules one
+background alert with a short conversation reference. No message content or
+contact details are sent. Opening the page or pressing New chat alone sends
+nothing. Reloads, resets, eviction, restarts or different server instances can
+start another session for the same person. Delivery is best effort without retries.
+
+1. Create a bot with [BotFather](https://t.me/BotFather) using `/newbot`.
+   Open a private conversation with the bot and press Start.
+2. Store the token as `TELEGRAM_BOT_TOKEN`. Use the Bot API
+   [getUpdates](https://core.telegram.org/bots/api#getupdates) method from a
+   trusted local client and use your own Start message's `message.chat.id`
+   as `TELEGRAM_CHAT_ID`. Keep the token out of browser history and logs.
+3. Set both values as runtime secrets. On Cloud Run, create two Secret Manager
+   secrets, grant the runtime service account Secret Manager Secret Accessor
+   on each, then use Edit and deploy new revision → Variables & Secrets to
+   reference each secret as the corresponding environment variable.
+   On Render, set both under Environment. For local testing use the ignored
+   `.env` file. Leaving either value unset disables alerts.
+4. Deploy and send a message. Verify one alert, then send a follow-up and
+   verify silence. Select New chat and send a message to trigger another alert.
+
+Run offline tests with `python -m unittest discover -s tests`.
