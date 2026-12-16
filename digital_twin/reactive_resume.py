@@ -6,12 +6,11 @@ import asyncio
 import json
 import logging
 import os
-import re
 import time
-from html.parser import HTMLParser
 from typing import Any
 
 import httpx
+from markdownify import markdownify
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
@@ -37,87 +36,14 @@ def get_reactive_resume_connection_config() -> tuple[str, dict[str, str]] | None
     return None
 
 
-class _HTMLToMarkdownParser(HTMLParser):
-    """Minimal zero-dependency HTML-to-Markdown converter for Reactive Resume rich text fields."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self._parts: list[str] = []
-        self._list_stack: list[str] = []
-        self._ol_counters: list[int] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        tag = tag.lower()
-        if tag in ("p", "div", "h1", "h2", "h3", "h4", "h5", "h6"):
-            if self._parts and not self._parts[-1].endswith("\n"):
-                self._parts.append("\n")
-        elif tag == "br":
-            self._parts.append("\n")
-        elif tag == "ul":
-            self._list_stack.append("ul")
-            if self._parts and not self._parts[-1].endswith("\n"):
-                self._parts.append("\n")
-        elif tag == "ol":
-            self._list_stack.append("ol")
-            self._ol_counters.append(0)
-            if self._parts and not self._parts[-1].endswith("\n"):
-                self._parts.append("\n")
-        elif tag == "li":
-            if self._parts and not self._parts[-1].endswith("\n"):
-                self._parts.append("\n")
-            indent = "  " * max(0, len(self._list_stack) - 1)
-            if self._list_stack and self._list_stack[-1] == "ol" and self._ol_counters:
-                self._ol_counters[-1] += 1
-                self._parts.append(f"{indent}{self._ol_counters[-1]}. ")
-            else:
-                self._parts.append(f"{indent}- ")
-        elif tag in ("strong", "b"):
-            self._parts.append("**")
-        elif tag in ("em", "i"):
-            self._parts.append("*")
-
-    def handle_endtag(self, tag: str) -> None:
-        tag = tag.lower()
-        if tag in ("p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li"):
-            if self._parts and not self._parts[-1].endswith("\n"):
-                self._parts.append("\n")
-        elif tag == "ul":
-            if self._list_stack and self._list_stack[-1] == "ul":
-                self._list_stack.pop()
-            if self._parts and not self._parts[-1].endswith("\n"):
-                self._parts.append("\n")
-        elif tag == "ol":
-            if self._list_stack and self._list_stack[-1] == "ol":
-                self._list_stack.pop()
-            if self._ol_counters:
-                self._ol_counters.pop()
-            if self._parts and not self._parts[-1].endswith("\n"):
-                self._parts.append("\n")
-        elif tag in ("strong", "b"):
-            self._parts.append("**")
-        elif tag in ("em", "i"):
-            self._parts.append("*")
-
-    def handle_data(self, data: str) -> None:
-        self._parts.append(data)
-
-    def get_markdown(self) -> str:
-        text = "".join(self._parts)
-        text = re.sub(r"[ \t]+\n", "\n", text)
-        text = re.sub(r"\n{3,}", "\n\n", text)
-        return text.strip()
-
-
 def html_to_markdown(raw: Any) -> str:
     """Convert an HTML fragment (or plain text) to clean Markdown."""
     if not raw or not isinstance(raw, str):
         return ""
     if "<" not in raw and "&" not in raw:
         return raw.strip()
-    parser = _HTMLToMarkdownParser()
-    parser.feed(raw)
-    parser.close()
-    return parser.get_markdown()
+    # Keep visible text without exposing contact details in link targets.
+    return markdownify(raw, bullets="-", strip=["a", "img"]).strip()
 
 
 def _extract_mcp_json(result: Any) -> Any:
