@@ -7,6 +7,19 @@ from digital_twin import reactive_resume as resume
 
 
 class ResumeTests(unittest.TestCase):
+    def test_rich_text_to_markdown(self):
+        html = "<p><strong>R&amp;D</strong></p><ul><li><em>Lead</em></li></ul>"
+        self.assertEqual(resume.html_to_markdown(html), "**R&D**\n\n- *Lead*")
+
+    def test_link_targets_stay_private(self):
+        html = '<a href="mailto:alex@example.org">Email</a> or <a href="tel:5550100">call</a>'
+        self.assertEqual(resume.html_to_markdown(html), "Email or call")
+
+    def test_plain_text_and_missing_content(self):
+        self.assertEqual(resume.html_to_markdown("  team_lead  "), "team_lead")
+        self.assertEqual(resume.html_to_markdown(None), "")
+        self.assertEqual(resume.html_to_markdown(42), "")
+
     def test_cv_preserves_name_and_omits_direct_contact(self):
         basics = {"name": "Alex", "email": "alex@example.org", "phone": "555-0100"}
         for payload in [{"basics": basics}, {"data": {"basics": basics}}]:
