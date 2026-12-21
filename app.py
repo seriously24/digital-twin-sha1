@@ -94,6 +94,7 @@ class DigitalTwinChatService:
         if session_id not in self._sessions:
             session_id = str(uuid.uuid4())
             self._sessions[session_id] = ChatSession()
+        # Keep the least recently used session first so it gets evicted next.
         self._sessions.move_to_end(session_id)
 
         while len(self._sessions) > MAX_TRACKED_SESSIONS:
@@ -133,6 +134,7 @@ class DigitalTwinChatService:
                     if text_parts:
                         final_reply = "\n".join(text_parts)
 
+            # Claim the first successful turn under the lock so only one request sends an alert.
             first_turn = not session.started
             session.started = True
 

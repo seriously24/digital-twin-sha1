@@ -163,6 +163,7 @@ def create_digital_twin_agent() -> Agent:
     if direct_contact_enabled:
         tools.append(get_contact_info)
 
+    # Build instructions each turn so a refreshed CV reaches ongoing chats.
     async def provide_instruction(_ctx: ReadonlyContext) -> str:
         cv = (
             await cv_provider.get_cv_markdown()

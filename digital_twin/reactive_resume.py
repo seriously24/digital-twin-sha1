@@ -205,6 +205,7 @@ SECTION_ORDER = (
 def _sections(data: dict[str, Any]) -> Iterator[tuple[str, str, dict[str, Any]]]:
     sections = data.get("sections")
     if isinstance(sections, dict):
+        # Keep known sections in display order, then append extra keys in their original order.
         for key in dict.fromkeys((*SECTION_ORDER, *sections)):
             section = sections.get(key)
             if isinstance(section, dict) and not section.get("hidden"):
@@ -368,6 +369,7 @@ class ReactiveResumeCVProvider:
             return self._cached_cv
 
         async with self._lock:
+            # Another request may have refreshed the CV while we waited for the lock.
             now = time.monotonic()
             if self._cached_cv is not None and (now - self._fetched_at) < self._cache_ttl:
                 return self._cached_cv

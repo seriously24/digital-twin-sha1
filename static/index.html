@@ -564,6 +564,7 @@
     }
 
     function renderMarkdown(rawText) {
+      // Escape the reply before adding the HTML tags for supported Markdown.
       const lines = escapeHtml(rawText || "").split(/\r?\n/);
       const html = [];
       let listType = null;
