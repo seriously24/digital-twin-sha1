@@ -7,6 +7,21 @@ from digital_twin import reactive_resume as resume
 
 
 class ResumeTests(unittest.TestCase):
+    def test_section_order_and_visible_items(self):
+        sections = {
+            "interests": {"items": [{"keywords": ["unnamed"]}, {"name": "Music"}]},
+            "experience": {"items": [{
+                "company": "Acme",
+                "roles": [{"position": "Lead"}, {"position": "Intern", "hidden": True}],
+            }]},
+            "skills": {"items": [{"keywords": ["Python", "SQL"]}]},
+        }
+        self.assertEqual(
+            resume.format_resume_markdown({"sections": sections}),
+            "### Experience\n#### Acme\n**Lead**\n\n"
+            "### Skills\n- Python, SQL\n\n### Interests\n- Music",
+        )
+
     def test_rich_text_to_markdown(self):
         html = "<p><strong>R&amp;D</strong></p><ul><li><em>Lead</em></li></ul>"
         self.assertEqual(resume.html_to_markdown(html), "**R&D**\n\n- *Lead*")
