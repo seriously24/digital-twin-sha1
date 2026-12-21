@@ -8,11 +8,17 @@ from urllib.request import Request, urlopen
 logger = logging.getLogger(__name__)
 
 
-def notify_new_chat(reference: str, visitor_role: str) -> None:
+def telegram_credentials() -> tuple[str, str] | None:
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-    if not token or not chat_id:
+    return (token, chat_id) if token and chat_id else None
+
+
+def notify_new_chat(reference: str, visitor_role: str) -> None:
+    credentials = telegram_credentials()
+    if not credentials:
         return
+    token, chat_id = credentials
 
     # Telegram embeds credentials in the URL. Avoid HTTP clients that log URLs.
     try:
