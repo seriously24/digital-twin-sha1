@@ -608,39 +608,35 @@
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
-    function appendMessage(role, content, isError = false) {
+    function appendBubble(role, bubble) {
       const row = document.createElement("div");
-      row.className = `message-row ${role}${isError ? " error" : ""}`;
-
-      const bubble = document.createElement("div");
+      row.className = `message-row ${role}`;
       bubble.className = "bubble";
-
-      if (role === "user") {
-        bubble.textContent = content;
-      } else {
-        bubble.innerHTML = renderMarkdown(content);
-      }
-
       row.appendChild(bubble);
       messagesEl.appendChild(row);
       scrollToBottom();
       return row;
     }
 
-    function appendTypingIndicator() {
-      const row = document.createElement("div");
-      row.className = "message-row assistant";
+    function appendMessage(role, content, isError = false) {
       const bubble = document.createElement("div");
-      bubble.className = "bubble";
+      if (role === "user") {
+        bubble.textContent = content;
+      } else {
+        bubble.innerHTML = renderMarkdown(content);
+      }
+
+      return appendBubble(isError ? `${role} error` : role, bubble);
+    }
+
+    function appendTypingIndicator() {
+      const bubble = document.createElement("div");
       bubble.innerHTML =
         '<div class="typing-wrap">' +
           '<span class="typing" aria-label="Thinking"><span></span><span></span><span></span></span>' +
           '<span class="typing-note"></span>' +
         '</div>';
-      row.appendChild(bubble);
-      messagesEl.appendChild(row);
-      scrollToBottom();
-      return row;
+      return appendBubble("assistant", bubble);
     }
 
     function setBusy(busy) {
@@ -652,6 +648,14 @@
     function autoResize() {
       inputEl.style.height = "auto";
       inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + "px";
+    }
+
+    function postSession(path, fields = {}) {
+      return fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...fields, session_id: sessionId }),
+      });
     }
 
     async function sendMessage(text) {
@@ -674,11 +678,7 @@
       }, 4000);
 
       try {
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, visitor_role: visitorRole, session_id: sessionId }),
-        });
+        const res = await postSession("/api/chat", { message, visitor_role: visitorRole });
 
         const data = await res.json().catch(() => ({}));
         typingRow.remove();
@@ -717,11 +717,7 @@
       if (isBusy) return;
       setBusy(true);
       try {
-        const res = await fetch("/api/session/reset", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ session_id: sessionId }),
-        });
+        const res = await postSession("/api/session/reset");
         sessionId = res.ok ? (await res.json()).session_id : null;
       } catch (_err) {
         sessionId = null;

@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import time
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -92,168 +93,124 @@ def _format_period(item: dict[str, Any]) -> str:
     return ""
 
 
-def _format_section_items(section_key: str, items: list[dict[str, Any]]) -> list[str]:
-    lines: list[str] = []
-    for item in items:
-        if not isinstance(item, dict) or item.get("hidden"):
-            continue
+def _text(item: dict[str, Any], key: str) -> str:
+    return str(item.get(key) or "").strip()
 
-        if section_key == "profiles":
-            network = str(item.get("network") or "").strip()
-            username = str(item.get("username") or "").strip()
-            website = _format_website(item.get("website") or item.get("url"))
-            parts = [p for p in (network, username, website) if p]
-            if parts:
-                lines.append(f"- {' — '.join(parts)}")
 
-        elif section_key == "experience":
-            position = str(item.get("position") or "").strip()
-            company = str(item.get("company") or "").strip()
-            location = str(item.get("location") or "").strip()
-            period = _format_period(item)
-            header_parts = [p for p in (position, company) if p]
-            header = " — ".join(header_parts) if header_parts else "Role"
-            meta = " | ".join(p for p in (period, location) if p)
-            lines.append(f"#### {header}" + (f" ({meta})" if meta else ""))
-            desc = html_to_markdown(item.get("description"))
-            if desc:
-                lines.append(desc)
-            roles = item.get("roles")
-            if isinstance(roles, list):
-                for role in roles:
-                    if not isinstance(role, dict) or role.get("hidden"):
-                        continue
-                    r_pos = str(role.get("position") or "").strip()
-                    r_period = _format_period(role)
-                    if r_pos:
-                        lines.append(f"**{r_pos}**" + (f" ({r_period})" if r_period else ""))
-                    r_desc = html_to_markdown(role.get("description"))
-                    if r_desc:
-                        lines.append(r_desc)
+def _join(*parts: str, separator: str = " — ") -> str:
+    return separator.join(filter(None, parts))
 
-        elif section_key == "education":
-            degree = str(item.get("degree") or "").strip()
-            area = str(item.get("area") or "").strip()
-            school = str(item.get("school") or "").strip()
-            grade = str(item.get("grade") or "").strip()
-            location = str(item.get("location") or "").strip()
-            period = _format_period(item)
-            title = " — ".join(p for p in (degree, area, school) if p)
-            meta = " | ".join(p for p in (period, location, grade) if p)
-            if title:
-                lines.append(f"#### {title}" + (f" ({meta})" if meta else ""))
-            desc = html_to_markdown(item.get("description"))
-            if desc:
-                lines.append(desc)
 
-        elif section_key == "projects":
-            name = str(item.get("name") or "").strip()
-            period = _format_period(item)
-            website = _format_website(item.get("website"))
-            meta = " | ".join(p for p in (period, website) if p)
+def _with_details(label: str, *details: str) -> str:
+    meta = _join(*details, separator=" | ")
+    return f"{label} ({meta})" if meta else label
+
+
+def _visible_items(items: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(items, list):
+        for item in items:
+            if isinstance(item, dict) and not item.get("hidden"):
+                yield item
+
+
+SOURCES = {"certifications": "issuer", "awards": "awarder", "publications": "publisher"}
+
+
+def _format_item(section: str, item: dict[str, Any]) -> Iterator[str]:
+    def field(key: str) -> str:
+        return _text(item, key)
+
+    if section == "profiles":
+        website = _format_website(item.get("website") or item.get("url"))
+        profile = _join(field("network"), field("username"), website)
+        if profile:
+            yield f"- {profile}"
+        return
+
+    if section in ("skills", "interests"):
+        name = field("name")
+        keywords = ", ".join(k for raw in item.get("keywords") or [] if (k := str(raw).strip()))
+        if section == "interests":
             if name:
-                lines.append(f"#### {name}" + (f" ({meta})" if meta else ""))
-            desc = html_to_markdown(item.get("description"))
-            if desc:
-                lines.append(desc)
+                yield f"- **{name}**: {keywords}" if keywords else f"- {name}"
+            return
 
-        elif section_key == "skills":
-            name = str(item.get("name") or "").strip()
-            proficiency = str(item.get("proficiency") or "").strip()
-            keywords = [str(k).strip() for k in (item.get("keywords") or []) if str(k).strip()]
-            label = f"**{name}**" if name else ""
-            if proficiency:
-                label = f"{label} ({proficiency})" if label else proficiency
-            if keywords:
-                kw_text = ", ".join(keywords)
-                lines.append(f"- {label}: {kw_text}" if label else f"- {kw_text}")
-            elif label:
-                lines.append(f"- {label}")
+        level = field("proficiency")
+        label = _with_details(f"**{name}**", level) if name else level
+        if label or keywords:
+            yield "- " + _join(label, keywords, separator=": ")
+        return
 
-        elif section_key == "languages":
-            language = str(item.get("language") or "").strip()
-            fluency = str(item.get("fluency") or "").strip()
-            if language:
-                lines.append(f"- **{language}**" + (f": {fluency}" if fluency else ""))
+    if section == "languages":
+        language = field("language")
+        if language:
+            yield "- " + _join(f"**{language}**", field("fluency"), separator=": ")
+        return
 
-        elif section_key == "certifications":
-            title = str(item.get("title") or item.get("name") or "").strip()
-            issuer = str(item.get("issuer") or "").strip()
-            period = _format_period(item)
-            meta = " | ".join(p for p in (issuer, period) if p)
-            if title:
-                lines.append(f"- **{title}**" + (f" ({meta})" if meta else ""))
-            desc = html_to_markdown(item.get("description"))
-            if desc:
-                lines.append(f"  {desc}")
+    description = html_to_markdown(item.get("description"))
+    period = _format_period(item)
+    if section == "experience":
+        title = _join(field("position"), field("company")) or "Role"
+        yield _with_details(f"#### {title}", period, field("location"))
+    elif section == "education":
+        title = _join(field("degree"), field("area"), field("school"))
+        if title:
+            yield _with_details(f"#### {title}", period, field("location"), field("grade"))
+    elif section == "projects":
+        if name := field("name"):
+            yield _with_details(f"#### {name}", period, _format_website(item.get("website")))
+    elif section == "volunteer":
+        title = _join(field("position"), field("organization"))
+        if title:
+            yield _with_details(f"#### {title}", period)
+    elif section in SOURCES:
+        title = field("title")
+        if section != "awards" and not item.get("title"):
+            title = field("name")
+        website = _format_website(item.get("website")) if section == "publications" else ""
+        if title:
+            yield _with_details(f"- **{title}**", field(SOURCES[section]), period, website)
+        if description:
+            yield f"  {description}"
+        return
+    elif section == "references":
+        title = _join(field("name"), field("position"))
+        if title:
+            yield "- " + _join(f"**{title}**", description, separator=": ")
+        return
+    else:
+        title = str(item.get("title") or item.get("name") or item.get("position") or "").strip()
+        subtitle = str(item.get("subtitle") or item.get("company") or item.get("issuer") or "").strip()
+        if header := _join(title, subtitle):
+            yield _with_details(f"- **{header}**", period)
+        if not item.get("description"):
+            description = html_to_markdown(item.get("content"))
 
-        elif section_key == "awards":
-            title = str(item.get("title") or "").strip()
-            awarder = str(item.get("awarder") or "").strip()
-            period = _format_period(item)
-            meta = " | ".join(p for p in (awarder, period) if p)
-            if title:
-                lines.append(f"- **{title}**" + (f" ({meta})" if meta else ""))
-            desc = html_to_markdown(item.get("description"))
-            if desc:
-                lines.append(f"  {desc}")
+    if description:
+        yield description
+    if section == "experience":
+        for role in _visible_items(item.get("roles")):
+            if position := _text(role, "position"):
+                yield _with_details(f"**{position}**", _format_period(role))
+            if detail := html_to_markdown(role.get("description")):
+                yield detail
 
-        elif section_key == "publications":
-            title = str(item.get("title") or item.get("name") or "").strip()
-            publisher = str(item.get("publisher") or "").strip()
-            period = _format_period(item)
-            website = _format_website(item.get("website"))
-            meta = " | ".join(p for p in (publisher, period, website) if p)
-            if title:
-                lines.append(f"- **{title}**" + (f" ({meta})" if meta else ""))
-            desc = html_to_markdown(item.get("description"))
-            if desc:
-                lines.append(f"  {desc}")
 
-        elif section_key == "volunteer":
-            org = str(item.get("organization") or "").strip()
-            pos = str(item.get("position") or "").strip()
-            period = _format_period(item)
-            header = " — ".join(p for p in (pos, org) if p)
-            if header:
-                lines.append(f"#### {header}" + (f" ({period})" if period else ""))
-            desc = html_to_markdown(item.get("description"))
-            if desc:
-                lines.append(desc)
+SECTION_ORDER = (
+    "experience", "projects", "skills", "education", "certifications", "awards",
+    "languages", "publications", "volunteer", "profiles", "interests", "references",
+)
 
-        elif section_key == "interests":
-            name = str(item.get("name") or "").strip()
-            keywords = [str(k).strip() for k in (item.get("keywords") or []) if str(k).strip()]
-            if name and keywords:
-                lines.append(f"- **{name}**: {', '.join(keywords)}")
-            elif name:
-                lines.append(f"- {name}")
 
-        elif section_key == "references":
-            name = str(item.get("name") or "").strip()
-            pos = str(item.get("position") or "").strip()
-            desc = html_to_markdown(item.get("description"))
-            header = " — ".join(p for p in (name, pos) if p)
-            if header:
-                lines.append(f"- **{header}**" + (f": {desc}" if desc else ""))
-
-        else:
-            # Generic fallback for custom section items
-            title = str(
-                item.get("title") or item.get("name") or item.get("position") or ""
-            ).strip()
-            subtitle = str(
-                item.get("subtitle") or item.get("company") or item.get("issuer") or ""
-            ).strip()
-            period = _format_period(item)
-            desc = html_to_markdown(item.get("description") or item.get("content"))
-            header = " — ".join(p for p in (title, subtitle) if p)
-            if header:
-                lines.append(f"- **{header}**" + (f" ({period})" if period else ""))
-            if desc:
-                lines.append(desc)
-
-    return lines
+def _sections(data: dict[str, Any]) -> Iterator[tuple[str, str, dict[str, Any]]]:
+    sections = data.get("sections")
+    if isinstance(sections, dict):
+        for key in dict.fromkeys((*SECTION_ORDER, *sections)):
+            section = sections.get(key)
+            if isinstance(section, dict) and not section.get("hidden"):
+                yield key, key.replace("_", " ").title(), section
+    for section in _visible_items(data.get("customSections")):
+        yield "custom", "Additional Information", section
 
 
 def format_resume_markdown(resume_payload: dict[str, Any]) -> str:
@@ -264,21 +221,13 @@ def format_resume_markdown(resume_payload: dict[str, Any]) -> str:
     basics = data.get("basics")
     if isinstance(basics, dict):
         basic_lines: list[str] = []
-        name = str(basics.get("name") or "").strip()
-        headline = str(basics.get("headline") or "").strip()
-        location = str(basics.get("location") or "").strip()
-        website = _format_website(basics.get("website"))
-
-        if name:
-            basic_lines.append(f"**Name:** {name}")
-        if headline:
-            basic_lines.append(f"**Headline:** {headline}")
-        if location:
-            basic_lines.append(f"**Location:** {location}")
-        if website:
+        # Keep direct contact details behind get_contact_info.
+        for key in ("name", "headline", "location"):
+            if value := _text(basics, key):
+                basic_lines.append(f"**{key.title()}:** {value}")
+        if website := _format_website(basics.get("website")):
             basic_lines.append(f"**Website:** {website}")
 
-        # Intentionally omit basics.email and basics.phone so direct contact stays gated behind get_contact_info
         for field in basics.get("customFields") or []:
             if isinstance(field, dict):
                 text = str(field.get("text") or "").strip()
@@ -298,47 +247,13 @@ def format_resume_markdown(resume_payload: dict[str, Any]) -> str:
             title = str(summary_obj.get("title") or "Professional Summary").strip()
             blocks.append(f"### {title}\n{summary_md}")
 
-    sections = data.get("sections")
-    if isinstance(sections, dict):
-        section_order = [
-            "experience",
-            "projects",
-            "skills",
-            "education",
-            "certifications",
-            "awards",
-            "languages",
-            "publications",
-            "volunteer",
-            "profiles",
-            "interests",
-            "references",
-        ]
-        ordered_keys = [k for k in section_order if k in sections] + [
-            k for k in sections if k not in section_order
-        ]
-        for key in ordered_keys:
-            sec = sections.get(key)
-            if not isinstance(sec, dict) or sec.get("hidden"):
-                continue
-            items = sec.get("items") or []
-            if not isinstance(items, list) or not items:
-                continue
-            formatted_items = _format_section_items(key, items)
-            if formatted_items:
-                heading = str(sec.get("title") or key.replace("_", " ").title()).strip()
-                blocks.append(f"### {heading}\n" + "\n".join(formatted_items))
-
-    custom_sections = data.get("customSections")
-    if isinstance(custom_sections, list):
-        for sec in custom_sections:
-            if not isinstance(sec, dict) or sec.get("hidden"):
-                continue
-            items = sec.get("items") or []
-            formatted_items = _format_section_items("custom", items) if isinstance(items, list) else []
-            if formatted_items:
-                heading = str(sec.get("title") or "Additional Information").strip()
-                blocks.append(f"### {heading}\n" + "\n".join(formatted_items))
+    for key, default_title, section in _sections(data):
+        lines = []
+        for item in _visible_items(section.get("items")):
+            lines.extend(_format_item(key, item))
+        if lines:
+            title = str(section.get("title") or default_title).strip()
+            blocks.append(f"### {title}\n" + "\n".join(lines))
 
     return "\n\n".join(blocks).strip()
 

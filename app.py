@@ -91,7 +91,7 @@ class DigitalTwinChatService:
 
     async def _get_session(self, requested_session_id: str | None) -> tuple[str, ChatSession]:
         session_id = (requested_session_id or "").strip()
-        if not session_id or session_id not in self._sessions:
+        if session_id not in self._sessions:
             session_id = str(uuid.uuid4())
             self._sessions[session_id] = ChatSession()
         self._sessions.move_to_end(session_id)
@@ -103,8 +103,7 @@ class DigitalTwinChatService:
         return session_id, self._sessions[session_id]
 
     async def reset_session(self, old_session_id: str | None) -> str:
-        if old_session_id and old_session_id in self._sessions:
-            self._sessions.pop(old_session_id, None)
+        if old_session_id and self._sessions.pop(old_session_id, None) is not None:
             await self._delete_adk_session(old_session_id)
         new_session_id, _ = await self._get_session(None)
         return new_session_id
@@ -199,7 +198,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     on_cloud_run = is_cloud_run_environment()
     host = os.getenv("HOST", "0.0.0.0")
-    port = int(os.getenv("PORT") or str(DEFAULT_LOCAL_PORT))
+    port = int(os.getenv("PORT") or DEFAULT_LOCAL_PORT)
     open_browser = not on_cloud_run and os.getenv("OPEN_BROWSER", "true").lower() == "true"
 
     if open_browser:

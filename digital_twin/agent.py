@@ -35,26 +35,24 @@ def load_summary(path: Path = PROJECT_ROOT / "summary.txt") -> str:
     return path.read_text(encoding="utf-8").strip()
 
 
+def _contact_details() -> dict[str, str]:
+    return {
+        key: value
+        for key in ("email", "phone")
+        if (value := os.getenv(f"CONTACT_{key.upper()}", "").strip())
+    }
+
+
 def has_contact_info() -> bool:
-    """Return True if at least one direct contact environment variable is configured."""
-    return bool(os.getenv("CONTACT_EMAIL", "").strip() or os.getenv("CONTACT_PHONE", "").strip())
+    return bool(_contact_details())
 
 
 def get_contact_info() -> dict[str, str]:
-    """Return the website owner's direct contact details (email and/or phone) for recruiters or professional inquiries."""
-    contact: dict[str, str] = {}
-    email = os.getenv("CONTACT_EMAIL", "").strip()
-    phone = os.getenv("CONTACT_PHONE", "").strip()
-    if email:
-        contact["email"] = email
-    if phone:
-        contact["phone"] = phone
-    if not contact:
-        return {
-            "status": "unavailable",
-            "message": "Direct contact details are not configured.",
-        }
-    return contact
+    """Return the website owner's direct contact details for professional inquiries."""
+    return _contact_details() or {
+        "status": "unavailable",
+        "message": "Direct contact details are not configured.",
+    }
 
 
 def resolve_model() -> str:
