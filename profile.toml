@@ -1,0 +1,26 @@
+# Public profile. Keep keys and private contact details in .env.
+name = "Grégoire Bärtschi"
+summary = """
+Outside of work, I enjoy playing video games and I am passionate about new technologies and artificial intelligence. I also love travelling, discovering new cultures, and learning new things.
+"""
+
+# Optional. Delete any setting below to use its default.
+# initials = "GB"
+title = "Digital Twin — {name}"
+description = "Ask me about my career, background, skills, and achievements."
+intro = "Hi! I’m the AI digital twin of {name}. Ask me about my career, skills and projects."
+placeholder = "Ask about my career, skills, projects, or achievements…"
+welcome = """
+Hello! 👋
+
+I'm the **AI digital twin of {name}**.
+
+I'm here to answer any questions you have about my **career, background, skills, experiences, and achievements** — feel free to ask away!
+"""
+# telegram_notice = "Your role goes to {name} via Telegram. Messages are excluded."
+suggestions = [
+    "Tell me about your background",
+    "What are your key skills?",
+    "What do you do at Swissquote?",
+    "How can I contact you?",
+]

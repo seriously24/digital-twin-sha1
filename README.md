@@ -9,7 +9,8 @@ flowchart LR
     Chat[Web chat] <--> API[FastAPI]
     API <--> Agent[Google ADK agent]
     Agent <--> Gemini
-    Bio[summary.txt] --> Agent
+    Bio[profile.toml] --> Agent
+    Bio --> API
     Resume[Reactive Resume] -->|MCP| Agent
 ```
 
@@ -27,7 +28,7 @@ uv sync --locked
 cp .env.example .env
 ```
 
-Set `GOOGLE_API_KEY` in `.env`. Keep this file private and clear any optional placeholders you won’t use.
+Set `GOOGLE_API_KEY` in `.env`. Keep this file private.
 
 - For a live CV, set `REACTIVE_RESUME_API_KEY` to a read-only key and `REACTIVE_RESUME_CV` to your résumé’s name, slug, or ID. Leave the API key blank to use only your bio.
 - Set `CONTACT_EMAIL` or `CONTACT_PHONE` to share contact details on request. Set both Telegram variables to receive the visitor’s selected role when a chat starts.
@@ -40,4 +41,6 @@ Open [localhost:7860](http://localhost:7860), choose a visitor role, and try ask
 
 ## Make it yours
 
-Replace `summary.txt` with your bio. Update the title in `app.py`, the greeting in `digital_twin/agent.py`, and the name, initials, and Telegram notice in `static/index.html` to match your setup.
+Edit [`profile.toml`](profile.toml) and restart the app. Only `name` and `summary` are required. The name sets the default title, initials and greeting. The summary gives the agent your bio, so include only information you’re happy to share.
+
+Customize the text and suggested questions below the bio, or delete those settings to use the defaults. Use `{name}` to insert your name. The Telegram notice appears only when both Telegram settings are present. For Docker, rebuild the image after editing the profile.

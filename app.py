@@ -19,16 +19,16 @@ from fastapi.responses import HTMLResponse
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types as genai_types
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from pydantic import BaseModel, Field
 
-from digital_twin import WELCOME_MESSAGE, root_agent
-from digital_twin.notifications import notify_new_chat
+from digital_twin import root_agent
+from digital_twin.notifications import notify_new_chat, telegram_credentials
+from digital_twin.profile import profile
 
 logger = logging.getLogger(__name__)
 
 APP_NAME = "digital_twin"
-APP_TITLE = "Digital Twin — Grégoire Bärtschi"
-APP_DESCRIPTION = "Ask me about my career, background, skills, and achievements."
 DEFAULT_LOCAL_PORT = 7860
 MAX_TRACKED_SESSIONS = 100
 MAX_MESSAGE_LENGTH = 4000
@@ -142,9 +142,12 @@ class DigitalTwinChatService:
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     chat_service = DigitalTwinChatService()
-    index_html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    templates = Environment(loader=FileSystemLoader(STATIC_DIR), autoescape=True, undefined=StrictUndefined)
+    index_html = templates.get_template("index.html").render(
+        profile=profile, telegram_enabled=bool(telegram_credentials())
+    )
 
-    fastapi_app = FastAPI(title=APP_TITLE, docs_url=None, redoc_url=None)
+    fastapi_app = FastAPI(title=profile.title, docs_url=None, redoc_url=None)
 
     @fastapi_app.get("/", response_class=HTMLResponse)
     async def index() -> HTMLResponse:
@@ -157,9 +160,9 @@ def create_app() -> FastAPI:
     @fastapi_app.get("/api/config")
     async def config() -> dict[str, str]:
         return {
-            "title": APP_TITLE,
-            "description": APP_DESCRIPTION,
-            "welcome_message": WELCOME_MESSAGE,
+            "title": profile.title,
+            "description": profile.description,
+            "welcome_message": profile.welcome,
         }
 
     @fastapi_app.post("/api/chat", response_model=ChatResponse)
@@ -186,7 +189,7 @@ def create_app() -> FastAPI:
     async def reset_session(payload: ResetSessionRequest | None = None) -> ResetSessionResponse:
         old_id = payload.session_id if payload else None
         new_id = await chat_service.reset_session(old_id)
-        return ResetSessionResponse(session_id=new_id, welcome_message=WELCOME_MESSAGE)
+        return ResetSessionResponse(session_id=new_id, welcome_message=profile.welcome)
 
     return fastapi_app
 

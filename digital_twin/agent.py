@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import logging
 import os
-from pathlib import Path
 
 from dotenv import load_dotenv
 from google.adk.agents import Agent
 from google.adk.agents.readonly_context import ReadonlyContext
 from google.adk.tools.mcp_tool import McpToolset, StreamableHTTPConnectionParams
 
+from .profile import PROJECT_ROOT, profile
 from .reactive_resume import (
     ReactiveResumeCVProvider,
     get_reactive_resume_connection_config,
@@ -18,21 +18,9 @@ from .reactive_resume import (
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 REACTIVE_RESUME_FACT_TOOLS = ["api_career_facts"]
-WELCOME_MESSAGE = """\
-Hello! 👋
-
-I'm the **AI digital twin of Grégoire Bärtschi**.
-
-I'm here to answer any questions you have about my **career, background, skills, experiences, and achievements** — feel free to ask away!\
-"""
-
-
-def load_summary(path: Path = PROJECT_ROOT / "summary.txt") -> str:
-    """Read the personal summary text file."""
-    return path.read_text(encoding="utf-8").strip()
+WELCOME_MESSAGE = profile.welcome
 
 
 def _contact_details() -> dict[str, str]:
@@ -152,7 +140,7 @@ def create_digital_twin_agent() -> Agent:
     """Construct and configure the Google ADK Digital Twin agent."""
     load_dotenv(PROJECT_ROOT / ".env", override=False)
 
-    summary = load_summary()
+    summary = f"Name: {profile.name}\n{profile.summary}"
     mcp_toolset = build_reactive_resume_toolset()
     cv_provider = ReactiveResumeCVProvider() if mcp_toolset is not None else None
     direct_contact_enabled = has_contact_info()

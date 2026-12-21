@@ -2,7 +2,7 @@
 !pyproject.toml
 !uv.lock
 !app.py
-!summary.txt
+!profile.toml
 !digital_twin/
 !static/
 **/__pycache__/

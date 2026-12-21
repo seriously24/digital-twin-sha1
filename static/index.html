@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Digital Twin — Grégoire Bärtschi</title>
+  <title>{{ profile.title }}</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -466,14 +466,14 @@
   <main class="chat-shell introducing">
     <header class="chat-header">
       <div class="brand">
-        <div class="avatar" aria-hidden="true">GB</div>
+        <div class="avatar" aria-hidden="true">{{ profile.initials }}</div>
         <div class="brand-text">
           <h1 class="brand-title">
-            <span id="app-title">Digital Twin — Grégoire Bärtschi</span>
+            <span id="app-title">{{ profile.title }}</span>
             <span class="status-dot" title="Online"></span>
           </h1>
           <p class="brand-subtitle" id="app-description">
-            Ask me about my career, background, skills, and achievements.
+            {{ profile.description }}
           </p>
         </div>
       </div>
@@ -481,9 +481,9 @@
     </header>
 
     <section class="intro" id="intro" aria-labelledby="intro-question">
-      <p>Hi! I’m Grégoire Bärtschi’s <strong>AI digital twin</strong>. I can answer questions about his career, skills and projects.</p>
+      <p>{{ profile.intro }}</p>
       <h2 id="intro-question" tabindex="-1">Who are you?</h2>
-      <p class="intro-note" id="intro-note">Choose the closest match. No name needed. When you start chatting, Grégoire receives your choice via Telegram. The alert won’t include your messages.</p>
+      <p class="intro-note" id="intro-note">Choose the closest match. No name needed.{% if telegram_enabled %} {{ profile.telegram_notice }}{% endif %}</p>
       <div class="roles" role="group" aria-labelledby="intro-question" aria-describedby="intro-note">
         <button class="chip" type="button" data-role="Recruiter">Recruiter</button>
         <button class="chip" type="button" data-role="Friend">Friend</button>
@@ -504,10 +504,9 @@
     <section class="messages" id="messages" aria-live="polite"></section>
 
     <div class="suggestions" id="suggestions">
-      <button type="button" class="chip">Tell me about your background</button>
-      <button type="button" class="chip">What are your key skills?</button>
-      <button type="button" class="chip">What do you do at Swissquote?</button>
-      <button type="button" class="chip">How can I contact you?</button>
+      {% for question in profile.suggestions %}
+      <button type="button" class="chip">{{ question }}</button>
+      {% endfor %}
     </div>
 
     <footer class="composer">
@@ -515,7 +514,7 @@
         <textarea
           id="message-input"
           rows="1"
-          placeholder="Ask about Grégoire's career, skills, projects, or achievements…"
+          placeholder="{{ profile.placeholder }}"
           maxlength="4000"
           autocomplete="off"
         ></textarea>
@@ -534,9 +533,6 @@
     const resetBtn = document.getElementById("reset-btn");
     const noticeBannerEl = document.getElementById("notice-banner");
     const noticeDismissBtn = document.getElementById("notice-dismiss");
-    const titleEl = document.getElementById("app-title");
-    const descEl = document.getElementById("app-description");
-
     const intro = document.getElementById("intro");
     const shell = document.querySelector(".chat-shell");
     let visitorRole = null;
@@ -699,19 +695,7 @@
       }
     }
 
-    let welcomeMessage = "I’m Grégoire’s AI digital twin. What would you like to know about his career?";
-
-    async function initChat() {
-      try {
-        const res = await fetch("/api/config");
-        const cfg = await res.json();
-        if (cfg.title) titleEl.textContent = document.title = cfg.title;
-        if (cfg.description) descEl.textContent = cfg.description;
-        if (cfg.welcome_message) welcomeMessage = cfg.welcome_message;
-      } catch (_err) {
-        // The introduction and default greeting work without configuration.
-      }
-    }
+    const welcomeMessage = {{ profile.welcome | tojson }};
 
     async function resetChat() {
       if (isBusy) return;
@@ -769,7 +753,6 @@
       }
     });
 
-    initChat();
   </script>
 </body>
 </html>
